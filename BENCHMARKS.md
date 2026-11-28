@@ -1,19 +1,53 @@
-# Stage 1 baseline (debug build)
+# ApexScale benchmarks
 
+## Setup (common)
 - Date: 2026-11-28
-- Commit: <git rev-parse --short HEAD ka output>
-- Hardware: Lenovo Ideapad 520, 8 logical cores, 7.5 GB RAM (server aur wrk same machine)
-- Build: debug (cargo run), RUST_LOG=off
-- Endpoint: GET /health, ~15 byte JSON
-- Tool: wrk -t2 -d30s --latency
+- Commit: <git rev-parse --short HEAD>
+- Hardware: Lenovo Ideapad 520, 8 logical cores, 7.5 GB RAM
+- OS/kernel: <uname -r> | Rust: <rustc --version>
+- Endpoint: GET /health, 15 byte JSON
+- Load tool: wrk, 30s runs, --latency 
+- Server: RUST_LOG=off
+## 1. Connections sweep (build UNVERIFIED, -t2, no counter)
 
-| Connections | RPS     | p50    | p99    |
-|-------------|---------|--------|--------|
-| 10          | 78,225  | 109 µs | 390 µs |
-| 50          | 86,488  | 406 µs | 1.63 ms|
-| 100         | 110,397 | 596 µs | 2.14 ms|
-| 500         | 108,868 | 2.54 ms| 7.43 ms|
+| Connections | RPS     | p50     | p99     |
+|-------------|---------|---------|---------|
+| 10          | 78,225  | 109 µs  | 390 µs  |
+| 50          | 86,488  | 406 µs  | 1.63 ms |
+| 100         | 110,397 | 596 µs  | 2.14 ms |
+| 500         | 108,868 | 2.54 ms | 7.43 ms |
 
 - Errors: 0
-- Observation: RPS flat after c100, p99 keeps rising (saturation). All 8 cores ~75-85% during test, wrk shares the CPU.
-- Next to investigate: release build, then keep-alive on/off.
+- RPS flat after c100, p99 keeps rising (saturation). All 8 cores ~75-85%.
+
+## 2. Release build (verified via /proc/PID/exe), c100
+
+| Run                  | RPS     | p50    | p99     |
+|----------------------|---------|--------|---------|
+| wrk -t2 run 1        | 104,151 | 616 µs | 2.04 ms |
+| wrk -t2 run 2        | 104,849 | 619 µs | 2.06 ms |
+| wrk -t2 (during top) | 100,842 | 638 µs | 2.40 ms |
+| wrk -t4              | 109,619 | 703 µs | 3.29 ms |
+
+- Release vs earlier sweep: no clear gain. Handler is trivial, time goes to kernel networking.
+- CPU during -t2: apexscale ~327%, wrk ~191%, idle ~30%. sy 29.5% + si 12.6% > us 26.3%.
+- CPU during -t4: idle ~11%, us 38%, sy 35%, si 15%. Laptop saturated, wrk shares the CPU.
+
+## 3. Keep-alive off (release, c100, -H "Connection: close")
+- 18,078 RPS, p50 1.07 ms, p99 5.70 ms, no socket errors
+- ~5.8x lower throughput than keep-alive ON (~104k). Connection churn cost.
+
+## 4. Logging ON (DEBUG, VS Code terminal, with counter, build unverified)
+- 2,843 RPS, avg latency 46 ms, max 557 ms
+- Logs on = ~36x drop. Includes terminal rendering cost.
+
+## 5. Request counter (Arc<AtomicU64> + middleware)
+- Correctness: /metrics showed 963,825 vs wrk 963,738 (+2 curls). Gap < 100 connections, OK.
+- Throughput: 96,243 RPS (single 10s run, no --latency), ~7-8% below ~104k.
+- Counter cost: unverified. Need A/B runs (alternating) before claiming contention.
+
+## Takeaways
+- Concurrency: throughput saturates ~c100, p99 keeps rising after.
+- Release build did not help here, kernel networking dominates.
+- Logging and connection churn each cost far more than the handler.
+- Single laptop ceiling ~100-110k RPS, needs a separate load generator to go beyond.
