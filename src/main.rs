@@ -3,7 +3,8 @@ use serde::Serialize;
 use axum::{extract::State, http::StatusCode};
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use tokio::signal;
-
+use tower_http::trace::TraceLayer;
+use tracing::info;
 
 #[derive(Clone)]
 struct AppState {
@@ -46,7 +47,7 @@ async fn shutdown_signal(state: AppState) {
     }
 
     state.ready.store(false, Ordering::Relaxed);
-    println!("shutdown signal received, draining...");
+    info!("shutdown signal received, draining...");
 }
 
 async fn slow() -> &'static str {
@@ -56,6 +57,14 @@ async fn slow() -> &'static str {
 
 #[tokio::main]
 async fn main(){
+
+    tracing_subscriber::fmt()
+      .with_env_filter(
+        tracing_subscriber::EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| "info,tower_http=debug".into()),
+      ).init();
+
+
      
    let state = AppState { ready: Arc::new(AtomicBool::new(false)) };
 
@@ -63,6 +72,7 @@ async fn main(){
     .route("/health", get(health))
     .route("/ready", get(ready))
     .route("/slow" , get(slow))
+    .layer(TraceLayer::new_for_http())
     .with_state(state.clone());
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080")
