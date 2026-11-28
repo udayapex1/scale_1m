@@ -1,14 +1,16 @@
 use axum::{routing::get, Json, Router};
 use serde::Serialize;
 use axum::{extract::State, http::StatusCode};
-use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
+use std::sync::{atomic::{AtomicBool, Ordering ,AtomicU64}, Arc};
 use tokio::signal;
 use tower_http::trace::TraceLayer;
 use tracing::info;
+use axum::{extract::Request, middleware::{self, Next}, response::Response};
 
 #[derive(Clone)]
 struct AppState {
     ready: Arc<AtomicBool>,
+     requests: Arc<AtomicU64>,
 }
 
 #[derive(Serialize)]
@@ -50,9 +52,14 @@ async fn shutdown_signal(state: AppState) {
     info!("shutdown signal received, draining...");
 }
 
-async fn slow() -> &'static str {
-    tokio::time::sleep(std::time::Duration::from_secs(10)).await;
-    "done"
+
+
+async fn count_requests(State(s): State<AppState>, req: Request, next: Next) -> Response {
+    s.requests.fetch_add(1, Ordering::Relaxed);
+    next.run(req).await
+}
+async fn metrics(State(s): State<AppState>) -> String {
+    format!("requests_total {}\n", s.requests.load(Ordering::Relaxed))
 }
 
 #[tokio::main]
@@ -66,13 +73,17 @@ async fn main(){
 
 
      
-   let state = AppState { ready: Arc::new(AtomicBool::new(false)) };
+   let state = AppState { 
+    ready: Arc::new(AtomicBool::new(true)),
+     requests: Arc::new(AtomicU64::new(0))
+ };
 
     let app = Router::new()
     .route("/health", get(health))
     .route("/ready", get(ready))
-    .route("/slow" , get(slow))
+    .route("/metrics", get(metrics))
     .layer(TraceLayer::new_for_http())
+     .layer(middleware::from_fn_with_state(state.clone(), count_requests))  
     .with_state(state.clone());
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080")
