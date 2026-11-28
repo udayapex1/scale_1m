@@ -51,3 +51,11 @@
 - Release build did not help here, kernel networking dominates.
 - Logging and connection churn each cost far more than the handler.
 - Single laptop ceiling ~100-110k RPS, needs a separate load generator to go beyond.
+
+
+## 6. Stage 2 gate: 1,000 RPS for 10 min (release, RUST_LOG=off, oha -q 1000 -c 50 -z 10m)
+- Achieved: 1000.003 RPS, 600,001 responses, all 200
+- Latency: p50 0.17 ms, p99 0.48 ms, p99.9 1.58 ms, max 13.09 ms
+- Errors: 2 requests aborted at the deadline (end of test, not server errors)
+- Memory/CPU stability: <ps readings ya "not measured">
+- Dominant resource: CPU very low at this rate, big headroom. Limit at max load is kernel networking, not handler code.
