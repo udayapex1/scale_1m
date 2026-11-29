@@ -1,13 +1,14 @@
 # ApexScale benchmarks
 
 ## Setup (common)
-- Date: 2026-11-28
+- Date: 2026-11-28 to 2026-11-29
 - Commit: <git rev-parse --short HEAD>
-- Hardware: Lenovo Ideapad 520, 8 logical cores, 7.5 GB RAM
+- Hardware: Lenovo Ideapad 520, 8 logical cores, 7.5 GB RAM (server and load generator on the same machine)
 - OS/kernel: <uname -r> | Rust: <rustc --version>
 - Endpoint: GET /health, 15 byte JSON
-- Load tool: wrk, 30s runs, --latency 
-- Server: RUST_LOG=off
+- Load tool: wrk, 30s runs, --latency (exceptions noted per section)
+- Server: RUST_LOG=off (exceptions noted per section)
+
 ## 1. Connections sweep (build UNVERIFIED, -t2, no counter)
 
 | Connections | RPS     | p50     | p99     |
@@ -46,16 +47,56 @@
 - Throughput: 96,243 RPS (single 10s run, no --latency), ~7-8% below ~104k.
 - Counter cost: unverified. Need A/B runs (alternating) before claiming contention.
 
-## Takeaways
-- Concurrency: throughput saturates ~c100, p99 keeps rising after.
-- Release build did not help here, kernel networking dominates.
-- Logging and connection churn each cost far more than the handler.
-- Single laptop ceiling ~100-110k RPS, needs a separate load generator to go beyond.
-
-
 ## 6. Stage 2 gate: 1,000 RPS for 10 min (release, RUST_LOG=off, oha -q 1000 -c 50 -z 10m)
 - Achieved: 1000.003 RPS, 600,001 responses, all 200
 - Latency: p50 0.17 ms, p99 0.48 ms, p99.9 1.58 ms, max 13.09 ms
 - Errors: 2 requests aborted at the deadline (end of test, not server errors)
-- Memory/CPU stability: <ps readings ya "not measured">
+- Memory/CPU stability: not measured (no ps readings taken during the run)
 - Dominant resource: CPU very low at this rate, big headroom. Limit at max load is kernel networking, not handler code.
+
+## 7. Stage 3: CPU profile (cargo flamegraph, perf)
+
+Method: `cargo flamegraph --release` (debug = true in release profile), perf sampling the server process only (wrk not included), wrk -t2 -c100 against /health. Shares below are inclusive percentages of the server's own CPU samples, computed without double counting nested frames. Profiling adds overhead, so RPS during these runs is not a baseline.
+
+### 7a. Run A: logs presumed ON (not confirmed), no frame pointers
+- tty_write: 21.5% of samples. The server was writing to the terminal.
+- Kernel syscalls ~77%, writev 27.7%, futex 14.2%, recvfrom 5.4%.
+- Conclusion: confirms the logging cost seen in section 4.
+
+### 7b. Run B: RUST_LOG=off, frame pointers on (-C force-frame-pointers=yes), -F 499
+
+| Where the server's CPU time goes | Share |
+|----------------------------------|-------|
+| Kernel syscalls (total)          | 68%   |
+| writev (send response)           | 54%   |
+| - tcp_sendmsg                    | 47%   |
+| - loopback receive in softirq (net_rx_action) | 21% |
+| recvfrom (read request)          | 8.6%  |
+| malloc / free                    | ~13% (up to ~17% counting variants) |
+| memmove / memcpy                 | 3.3%  |
+| futex (Tokio thread park/wake)   | 2.3%  |
+| tty_write                        | 0.0%  |
+
+- Shares from A and B are not directly comparable: removing tty_write changes the denominator.
+- About two thirds of server CPU is in the kernel, mostly sending the response. On loopback the send call also runs the receiver's TCP processing.
+- Allocation is the largest user-space cost. Callers are not identified.
+- Even removing all user-space work would cut server CPU by roughly 30% at most (Amdahl), and less in RPS because wrk shares the same CPU.
+
+### Limitations
+- Single run per profile, wrk on the same machine as the server.
+- User-space stacks are truncated: libc has no frame pointers, so writev, recv, malloc and free appear directly under the worker thread. axum, hyper and tokio frames appear in only ~4.7% of samples. The caller of malloc is unknown.
+- clock_gettime at 1.7% may come from TraceLayer latency timing. This is a guess, not confirmed.
+
+### Next experiments (one change at a time, 3 runs each, wrk -t2 -c100 -d20s --latency)
+1. Baseline
+2. Remove TraceLayer
+3. Remove counter middleware
+4. Replace Json<Health> with a static response and check whether malloc share drops
+- Treat differences under ~5% as noise (single-config runs varied by ~5% on this laptop).
+
+## Takeaways
+- Concurrency: throughput saturates around c100, p99 keeps rising after.
+- Release build did not help here, kernel networking dominates.
+- Logging (up to ~36x) and connection churn (~5.8x) cost far more than the handler.
+- Profile with logs off: ~68% of server CPU is kernel syscalls, ~13% allocation, application code is small.
+- Single laptop ceiling is ~100-110k RPS. A separate load generator is needed to go beyond.
