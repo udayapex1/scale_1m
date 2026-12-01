@@ -1,0 +1,29 @@
+== A
+     99%    3.76ms
+Requests/sec:  81660.43
+server CPU per request: 41.54 us
+== C
+     99%    6.16ms
+Requests/sec:  55370.59
+server CPU per request: 53.12 us
+== D
+     99%    7.44ms
+Requests/sec:  65205.35
+server CPU per request: 43.80 us
+== E
+run:1: no such file or directory: /home/apexuday/apex_E
+unable to connect to 127.0.0.1:8080 Connection refused
+awk: fatal: cannot open file `/proc/313306/stat' for reading: No such file or directory
+unable to connect to 127.0.0.1:8080 Connection refused
+awk: fatal: cannot open file `/proc/313306/stat' for reading: No such file or directory
+awk: cmd. line:1: fatal: division by zero attempted
+run:kill:10: kill 313306 failed: no such process
+== E
+run:1: no such file or directory: /home/apexuday/apex_E
+unable to connect to 127.0.0.1:8080 Connection refused
+awk: fatal: cannot open file `/proc/313356/stat' for reading: No such file or directory
+unable to connect to 127.0.0.1:8080 Connection refused
+awk: fatal: cannot open file `/proc/313356/stat' for reading: No such file or directory
+awk: cmd. line:1: fatal: division by zero attempted
+run:kill:10: kill 313356 failed: no such process
+== D

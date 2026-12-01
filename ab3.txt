@@ -1,0 +1,80 @@
+== A
+     99%    2.99ms
+Requests/sec:  83756.39
+server CPU per request: 41.49 us
+== A2
+     99%    3.40ms
+Requests/sec:  75276.14
+server CPU per request: 47.03 us
+== C
+     99%    3.73ms
+Requests/sec:  73159.25
+server CPU per request: 44.16 us
+== D
+     99%    2.65ms
+Requests/sec:  74954.60
+server CPU per request: 43.37 us
+== E
+     99%    2.74ms
+Requests/sec:  75596.91
+server CPU per request: 42.63 us
+== E
+     99%    5.29ms
+Requests/sec:  61745.51
+server CPU per request: 49.27 us
+== D
+     99%    2.64ms
+Requests/sec:  76640.23
+server CPU per request: 42.63 us
+== C
+     99%    3.06ms
+Requests/sec:  73416.00
+server CPU per request: 44.79 us
+== A2
+     99%    2.29ms
+Requests/sec:  77343.02
+server CPU per request: 48.42 us
+== A
+     99%    2.64ms
+Requests/sec:  71926.26
+server CPU per request: 50.98 us
+== A
+     99%    2.36ms
+Requests/sec:  79696.08
+server CPU per request: 46.21 us
+== A2
+     99%    3.12ms
+Requests/sec:  77368.67
+server CPU per request: 46.79 us
+== C
+     99%    2.25ms
+Requests/sec:  79670.45
+server CPU per request: 42.34 us
+== D
+     99%    2.25ms
+Requests/sec:  78179.97
+server CPU per request: 42.13 us
+== E
+     99%    7.22ms
+Requests/sec:  62762.83
+server CPU per request: 44.98 us
+== E
+     99%    5.66ms
+Requests/sec:  55298.31
+server CPU per request: 50.49 us
+== D
+     99%    2.43ms
+Requests/sec:  75243.58
+server CPU per request: 44.65 us
+== C
+     99%    2.29ms
+Requests/sec:  78339.61
+server CPU per request: 42.69 us
+== A2
+     99%    2.84ms
+Requests/sec:  76895.31
+server CPU per request: 46.42 us
+== A
+     99%    2.49ms
+Requests/sec:  78686.10
+server CPU per request: 46.83 us

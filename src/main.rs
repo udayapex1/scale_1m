@@ -5,6 +5,7 @@ use std::sync::{atomic::{AtomicBool, Ordering ,AtomicU64}, Arc};
 use tokio::signal;
 use tower_http::trace::TraceLayer;
 use tracing::info;
+use axum::http::header;
 use axum::{extract::Request, middleware::{self, Next}, response::Response};
 
 #[derive(Clone)]
@@ -14,15 +15,14 @@ struct AppState {
 }
 
 #[derive(Serialize)]
-
 struct Health {
-    status : &'static str,
+    status: &'static str,
 }
-async fn health() -> Json<Health> {
-    Json(Health { 
-        status: "ok"
-     })
+
+async fn health() -> ([(header::HeaderName, &'static str); 1], &'static str) {
+    ([(header::CONTENT_TYPE, "application/json")], r#"{"status":"ok"}"#)
 }
+
 async fn ready(State(s): State<AppState>) -> (StatusCode , Json<Health>){
      if s.ready.load(Ordering::Relaxed) {
         (StatusCode::OK, Json(Health {status : "ready"}))
@@ -83,7 +83,7 @@ async fn main(){
     .route("/ready", get(ready))
     .route("/metrics", get(metrics))
     .layer(TraceLayer::new_for_http())
-     .layer(middleware::from_fn_with_state(state.clone(), count_requests))  
+    //  .layer(middleware::from_fn_with_state(state.clone(), count_requests))  
     .with_state(state.clone());
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080")
