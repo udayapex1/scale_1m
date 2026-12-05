@@ -100,3 +100,22 @@ Method: `cargo flamegraph --release` (debug = true in release profile), perf sam
 - Logging (up to ~36x) and connection churn (~5.8x) cost far more than the handler.
 - Profile with logs off: ~68% of server CPU is kernel syscalls, ~13% allocation, application code is small.
 - Single laptop ceiling is ~100-110k RPS. A separate load generator is needed to go beyond.
+
+## 9. A/B: counter and static health, 20 runs, release, RUST_LOG=off, wrk -t2 -c100 -d20s, CPU/request from /proc/PID/stat
+
+Configs (TraceLayer ON in all, verified with md5sum and /metrics): A and A2 = same binary (Json health, counter ON, used as noise control), C = Json health, counter OFF, D = static health, counter ON, E = static health, counter OFF.
+
+| Config | RPS avg | CPU/request avg | CPU/request range | p99 avg |
+|--------|---------|-----------------|-------------------|---------|
+| A      | 78.5k   | 46.4 us         | 41.5 - 51.0       | 2.62 ms |
+| A2     | 76.7k   | 47.2 us         | 46.4 - 48.4       | 2.91 ms |
+| C      | 76.1k   | 43.5 us         | 42.3 - 44.8       | 2.83 ms |
+| D      | 76.3k   | 43.2 us         | 42.1 - 44.7       | 2.49 ms |
+| E      | 63.9k   | 46.8 us         | 42.6 - 50.5       | 5.23 ms |
+
+- Noise floor: A vs A2 (identical binary) differ by 1.7% in mean CPU/request, but single runs vary by up to ~23%. Judge by 4-run means only.
+- C and D look ~7% cheaper per request than the pooled A/A2 (about 3 standard errors). RPS did not improve, probably because wrk shares the CPU (not tested).
+- E is inconsistent (1 good run, 3 bad runs with p99 5-7 ms) and did not show the combined gain. Order was confounded: E always ran in the middle of each pass, A/A2 at the edges. No conclusion about E.
+- Conclusion: removing the counter or the Json allocation gives at most ~7% CPU/request on this endpoint. Not a dominant cost; kernel networking (68% in the flamegraph) is.
+- CPU governor during this test: not recorded.
+- Next time: randomize run order per round.
