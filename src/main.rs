@@ -83,12 +83,12 @@ async fn main(){
     .route("/ready", get(ready))
     .route("/metrics", get(metrics))
     .layer(TraceLayer::new_for_http())
-    //  .layer(middleware::from_fn_with_state(state.clone(), count_requests))  
+     .layer(middleware::from_fn_with_state(state.clone(), count_requests))  
     .with_state(state.clone());
 
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:8080")
-      .await
-      .unwrap();
+let addr = std::env::var("ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
+let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
+info!("listening on {addr}");
        
 
     axum::serve(listener, app)

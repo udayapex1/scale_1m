@@ -107,7 +107,7 @@ Configs (TraceLayer ON in all, verified with md5sum and /metrics): A and A2 = sa
 
 | Config | RPS avg | CPU/request avg | CPU/request range | p99 avg |
 |--------|---------|-----------------|-------------------|---------|
-| A      | 78.5k   | 46.4 us         | 41.5 - 51.0       | 2.62 ms |
+| A      | 78.5k   | 46.4 us         | 41.5 - 51.0       | 2.62 ms |s
 | A2     | 76.7k   | 47.2 us         | 46.4 - 48.4       | 2.91 ms |
 | C      | 76.1k   | 43.5 us         | 42.3 - 44.8       | 2.83 ms |
 | D      | 76.3k   | 43.2 us         | 42.1 - 44.7       | 2.49 ms |
